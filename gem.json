@@ -1,0 +1,17 @@
+{
+    "gem_name": "EditorTweaks",
+    "version": "1.0.0",
+    "display_name": "Editor Tweaks",
+    "license": "Apache-2.0 Or MIT",
+    "origin": "sam",
+    "type": "Code",
+    "summary": "Editor QoL: Collapse/Expand All buttons in the Entity Inspector and a Pinned Entities panel.",
+    "canonical_tags": [
+        "Gem"
+    ],
+    "user_tags": [
+        "EditorTweaks",
+        "Editor"
+    ],
+    "dependencies": []
+}

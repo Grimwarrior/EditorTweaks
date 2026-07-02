@@ -1,0 +1,9 @@
+set(FILES
+    Source/EditorTweaksModule.cpp
+    Source/EditorTweaksSystemComponent.h
+    Source/EditorTweaksSystemComponent.cpp
+    Source/PinnedEntitiesWidget.h
+    Source/PinnedEntitiesWidget.cpp
+    Source/PinnedEntityComponent.h
+    Source/PinnedEntityComponent.cpp
+)
