@@ -6,4 +6,6 @@ set(FILES
     Source/PinnedEntitiesWidget.cpp
     Source/PinnedEntityComponent.h
     Source/PinnedEntityComponent.cpp
+    Source/AssetBrowserTweaks.h
+    Source/AssetBrowserTweaks.cpp
 )

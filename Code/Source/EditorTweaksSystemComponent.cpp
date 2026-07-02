@@ -1,4 +1,5 @@
 #include "EditorTweaksSystemComponent.h"
+#include "AssetBrowserTweaks.h"
 #include "PinnedEntitiesWidget.h"
 
 #include <AzCore/Interface/Interface.h>
@@ -123,6 +124,13 @@ namespace EditorTweaks
         // the event loop.
         TryInjectInspectorButtons(20);
         TryInjectOutlinerPinnedBar(20);
+
+        if (QWidget* mainWindow = GetEditorMainWindow())
+        {
+            // Parented to the main window — owned and cleaned up by Qt.
+            auto* retractor = new AssetBrowserDragRetractor(mainWindow);
+            InstallStatusBarAssetBrowserButton(mainWindow, retractor);
+        }
     }
 
     // ── Inspector collapse/expand buttons ──────────────────────────────────────
