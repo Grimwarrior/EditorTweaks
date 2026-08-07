@@ -5,7 +5,7 @@
     "license": "Apache-2.0 Or MIT",
     "origin": "sam",
     "type": "Code",
-    "summary": "Editor QoL: Collapse/Expand All buttons in the Entity Inspector and a Pinned Entities panel.",
+    "summary": "Editor QoL: vertex/edge/face snapping, selection isolation, pinned entities, inspector collapse/expand and layout switching.",
     "canonical_tags": [
         "Gem"
     ],
@@ -13,5 +13,10 @@
         "EditorTweaks",
         "Editor"
     ],
-    "dependencies": []
+    "dependencies": [
+        "SnapApi"
+    ],
+    "external_subdirectories": [
+        "SnapApi"
+    ]
 }

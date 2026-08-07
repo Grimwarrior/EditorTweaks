@@ -1,4 +1,5 @@
 #include "AssetBrowserTweaks.h"
+#include "EditorTweaksSettings.h"
 
 #include <AzQtComponents/Components/FancyDocking.h>
 #include <AzToolsFramework/API/ToolsApplicationAPI.h>
@@ -11,6 +12,7 @@
 #include <QList>
 #include <QMainWindow>
 #include <QMouseEvent>
+#include <QRect>
 #include <QStatusBar>
 #include <QToolButton>
 
@@ -18,25 +20,145 @@ namespace EditorTweaks
 {
     static constexpr const char* AssetBrowserPaneName = "Asset Browser";
 
+    static bool IsAssetBrowserDock(const QDockWidget* dock)
+    {
+        return dock->windowTitle().startsWith(QStringLiteral("Asset Browser")) ||
+            dock->objectName().startsWith(QStringLiteral("Asset Browser"));
+    }
+
     //! All docks that host an Asset Browser instance ("Asset Browser",
-    //! "Asset Browser (2)", ...).
+    //! "Asset Browser (2)", ...), wherever they currently live.
+    //!
+    //! Searching the primary main window alone is not enough. O3DE's FancyDocking moves docks into
+    //! *separate* floating QMainWindows as soon as they are undocked or grouped, so a browser the
+    //! user has torn off is not a descendant of the main window at all. Walking the top level
+    //! windows is what makes every instance visible to this rather than only whichever one
+    //! happens to still be docked in the primary window.
     static QList<QDockWidget*> FindAssetBrowserDocks(QWidget* mainWindow)
     {
         QList<QDockWidget*> result;
-        if (!mainWindow)
+
+        const auto collectFrom = [&result](QWidget* root)
         {
-            return result;
-        }
-        const auto docks = mainWindow->findChildren<QDockWidget*>();
-        for (QDockWidget* dock : docks)
-        {
-            if (dock->windowTitle().startsWith(QStringLiteral("Asset Browser")) ||
-                dock->objectName().startsWith(QStringLiteral("Asset Browser")))
+            if (root == nullptr)
             {
-                result.push_back(dock);
+                return;
+            }
+
+            if (auto* rootDock = qobject_cast<QDockWidget*>(root); rootDock && IsAssetBrowserDock(rootDock))
+            {
+                result.push_back(rootDock);
+            }
+
+            for (QDockWidget* dock : root->findChildren<QDockWidget*>())
+            {
+                if (IsAssetBrowserDock(dock) && !result.contains(dock))
+                {
+                    result.push_back(dock);
+                }
+            }
+        };
+
+        collectFrom(mainWindow);
+
+        for (QWidget* topLevel : QApplication::topLevelWidgets())
+        {
+            if (topLevel != mainWindow)
+            {
+                collectFrom(topLevel);
             }
         }
+
         return result;
+    }
+
+    // ── Placement ──────────────────────────────────────────────────────────────
+
+    //! The browser to act on when several are open: the visible one, preferring a floating one.
+    static QDockWidget* FindPlaceableAssetBrowserDock(QWidget* mainWindow)
+    {
+        QDockWidget* firstVisible = nullptr;
+
+        for (QDockWidget* dock : FindAssetBrowserDocks(mainWindow))
+        {
+            if (!dock->isVisible())
+            {
+                continue;
+            }
+            if (dock->isFloating())
+            {
+                return dock;
+            }
+            if (firstVisible == nullptr)
+            {
+                firstVisible = dock;
+            }
+        }
+
+        return firstVisible;
+    }
+
+    void ApplyAssetBrowserPlacement(QWidget* mainWindow)
+    {
+        if (!Settings::AssetBrowserPlaceOnOpen.Get())
+        {
+            return;
+        }
+
+        QDockWidget* dock = FindPlaceableAssetBrowserDock(mainWindow);
+        if (dock == nullptr)
+        {
+            return;
+        }
+
+        dock->setFloating(true);
+
+        const QRect rect(
+            Settings::AssetBrowserX.Get(), Settings::AssetBrowserY.Get(), Settings::AssetBrowserWidth.Get(),
+            Settings::AssetBrowserHeight.Get());
+
+        // Geometry goes on the *window*, not the dock. FancyDocking does not float a dock the way
+        // plain Qt does - it re-parents it into a container window of its own - so setting the
+        // dock's geometry would size a widget inside that window rather than the window itself.
+        if (QWidget* window = dock->window())
+        {
+            window->setGeometry(rect);
+        }
+        else
+        {
+            dock->setGeometry(rect);
+        }
+    }
+
+    bool CaptureAssetBrowserPlacement(QWidget* mainWindow)
+    {
+        QDockWidget* dock = FindPlaceableAssetBrowserDock(mainWindow);
+        if (dock == nullptr)
+        {
+            AZ_Warning("EditorTweaks", false, "No Asset Browser is open to take a position from.");
+            return false;
+        }
+
+        if (!dock->isFloating())
+        {
+            // Its window is the editor itself, so measuring it would store the main window's
+            // rectangle - which then flings the browser across the whole screen on next open.
+            AZ_Warning(
+                "EditorTweaks", false,
+                "The Asset Browser is docked. Drag it out into its own window first, put it where "
+                "you want it, then capture.");
+            return false;
+        }
+
+        QWidget* window = dock->window();
+        const QRect rect = window != nullptr ? window->geometry() : dock->geometry();
+
+        Settings::AssetBrowserX.Set(rect.x());
+        Settings::AssetBrowserY.Set(rect.y());
+        Settings::AssetBrowserWidth.Set(rect.width());
+        Settings::AssetBrowserHeight.Set(rect.height());
+
+        return true;
     }
 
     // ── Status bar button ──────────────────────────────────────────────────────
@@ -79,6 +201,17 @@ namespace EditorTweaks
             {
                 AzToolsFramework::EditorRequestBus::Broadcast(
                     &AzToolsFramework::EditorRequests::OpenViewPane, AssetBrowserPaneName);
+
+                // Placed on the next event loop turn: the dock exists by the time OpenViewPane
+                // returns, but the editor is still settling it into place, and moving it in the
+                // middle of that gets undone again.
+                QTimer::singleShot(0, [mainWindowGuard]() {
+                    if (mainWindowGuard)
+                    {
+                        ApplyAssetBrowserPlacement(mainWindowGuard);
+                    }
+                });
+
                 if (retractorGuard)
                 {
                     // The pane's widgets are created on first open; pick them up.
@@ -116,11 +249,9 @@ namespace EditorTweaks
         m_rescanDebounce.setInterval(1000);
         connect(&m_rescanDebounce, &QTimer::timeout, this, &AssetBrowserDragRetractor::Rescan);
 
-        // Dock widgets are direct children of the QMainWindow, so filtering
-        // the main window object alone (NOT the whole application) is enough
-        // to notice newly opened Asset Browser panes.
-        mainWindow->installEventFilter(this);
-
+        // Rescan installs the ChildAdded filters on every window that holds docks, which is how
+        // newly opened Asset Browser panes get noticed - still a handful of objects rather than an
+        // application-wide filter.
         Rescan();
         // The browser's inner views are often constructed after editor init.
         QTimer::singleShot(3000, this, &AssetBrowserDragRetractor::Rescan);
@@ -128,6 +259,21 @@ namespace EditorTweaks
 
     void AssetBrowserDragRetractor::Rescan()
     {
+        // Watch every window that currently holds docks, not just the primary one. A browser torn
+        // off into its own floating window lives under a different QMainWindow, and ChildAdded on
+        // the primary window would never mention it.
+        for (QWidget* topLevel : QApplication::topLevelWidgets())
+        {
+            if (qobject_cast<QMainWindow*>(topLevel) != nullptr && !m_filteredContainers.contains(topLevel))
+            {
+                topLevel->installEventFilter(this);
+                m_filteredContainers.insert(topLevel);
+                connect(
+                    topLevel, &QObject::destroyed, this,
+                    [this](QObject* object) { m_filteredContainers.remove(object); });
+            }
+        }
+
         // Filter EVERY item view inside the Asset Browser docks: the draggable
         // asset area is a thumbnail/table view (AssetBrowserThumbnailView /
         // AssetBrowserTableView internals), not just the folder tree.
@@ -151,8 +297,9 @@ namespace EditorTweaks
 
     bool AssetBrowserDragRetractor::eventFilter(QObject* watched, QEvent* event)
     {
-        // Main window: watch for new dock widgets (new Asset Browser panes).
-        if (watched == m_mainWindow)
+        // Any watched window: notice new dock widgets (new Asset Browser panes, or an existing one
+        // being re-parented as the user docks and undocks it).
+        if (m_filteredContainers.contains(watched))
         {
             if (event->type() == QEvent::ChildAdded &&
                 qobject_cast<QDockWidget*>(static_cast<QChildEvent*>(event)->child()))

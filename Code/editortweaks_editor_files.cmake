@@ -8,4 +8,41 @@ set(FILES
     Source/PinnedEntityComponent.cpp
     Source/AssetBrowserTweaks.h
     Source/AssetBrowserTweaks.cpp
+    Source/ActiveViewport.h
+    Source/ActiveViewport.cpp
+    Source/QtStringUtil.h
+    Source/VertexSnapper.h
+    Source/VertexSnapper.cpp
+    Source/VertexSnapSelectionDecorator.h
+    Source/VertexSnapSelectionDecorator.cpp
+    Source/VisibleGeometryVertexSource.h
+    Source/VisibleGeometryVertexSource.cpp
+    Source/EditorTweaksSettings.h
+    Source/EditorTweaksSettings.cpp
+    Source/EditorTweaksPanel.h
+    Source/EditorTweaksPanel.cpp
+    Source/EntityPresets.h
+    Source/EntityPresets.cpp
+    Source/EntityPresetsBuiltIn.cpp
+    Source/TerrainPreset.h
+    Source/TerrainPreset.cpp
+    Source/EntityPresetMenu.h
+    Source/EntityPresetMenu.cpp
+    Include/EditorTweaks/EditorTweaksBus.h
+    Source/PresetEditorDialog.h
+    Source/PresetEditorDialog.cpp
+    Source/HotkeyManager.h
+    Source/HotkeyManager.cpp
+    Source/HotkeyEditorDialog.h
+    Source/HotkeyEditorDialog.cpp
+    Source/HotkeyScopes.h
+    Source/HotkeyScopes.cpp
+    Source/EditorModeEffects.h
+    Source/EditorModeEffects.cpp
+    Source/IsolationTool.h
+    Source/IsolationTool.cpp
+    Source/MoveToViewportTool.h
+    Source/MoveToViewportTool.cpp
+    Source/ZenModeTool.h
+    Source/ZenModeTool.cpp
 )

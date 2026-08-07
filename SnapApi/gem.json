@@ -1,0 +1,17 @@
+{
+    "gem_name": "SnapApi",
+    "version": "1.0.0",
+    "display_name": "Snap API",
+    "license": "Apache-2.0 Or MIT",
+    "origin": "sam",
+    "type": "Code",
+    "summary": "Header-only contract for editor vertex/edge/face snapping. Shared by the gem that implements snapping and the gems that provide geometry to snap to, so neither has to depend on the other.",
+    "canonical_tags": [
+        "Gem"
+    ],
+    "user_tags": [
+        "SnapApi",
+        "Editor"
+    ],
+    "dependencies": []
+}
